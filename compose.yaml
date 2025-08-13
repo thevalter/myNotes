@@ -1,0 +1,46 @@
+services:
+  db:
+    image: postgres:12
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: notes
+    ports:
+      - "5434:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  api:
+    image: node:20-bookworm
+    working_dir: /app
+    command: sh -c "npm ci && npx prisma generate && npx prisma db push && npm run dev"
+    environment:
+      NODE_ENV: development
+      PORT: "3000"
+      DATABASE_URL: "postgresql://postgres:postgres@db:5432/notes"
+    volumes:
+    - ./api:/app
+    - /app/node_modules
+    ports:
+    - "3000:3000"
+    depends_on:
+    - db
+
+  web:
+    image: node:20-alpine
+    working_dir: /app
+    # Vite em dev precisa --host 0.0.0.0 pro container expor a porta
+    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
+    environment:
+      # como o JS roda no navegador do host, a API deve ser acessada por localhost:3000
+      VITE_API_URL: "http://localhost:3000"
+    volumes:
+      - ./web:/app
+      - /app/node_modules
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api
+
+volumes:
+  pgdata: {}
